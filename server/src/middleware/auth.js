@@ -19,3 +19,16 @@ export function adminOnly(req, res, next) {
   if (req.user?.role !== "admin") return res.status(403).json({ message: "Admins only" });
   next();
 }
+// Attaches req.user if a valid token is present, but never rejects the request.
+export async function optionalAuth(req, _res, next) {
+  try {
+    const header = req.headers.authorization || "";
+    if (header.startsWith("Bearer ")) {
+      const { id } = jwt.verify(header.slice(7), process.env.JWT_SECRET);
+      req.user = await User.findById(id);
+    }
+  } catch {
+    // invalid or expired token: treat as anonymous
+  }
+  next();
+}

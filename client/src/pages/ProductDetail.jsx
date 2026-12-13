@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { useCart } from "../context/CartContext";
+import { track } from "../tracking";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -9,10 +10,20 @@ export default function ProductDetail() {
   const [p, setP] = useState(null);
   const [error, setError] = useState("");
 
+  // existing effect: load the product
   useEffect(() => {
     api(`/products/${id}`).then(setP).catch((e) => setError(e.message));
   }, [id]);
 
+  // NEW: log one view per product visit (the ref stops React StrictMode from double-counting in dev)
+  const lastTracked = useRef(null);
+  useEffect(() => {
+    if (lastTracked.current === id) return;
+    lastTracked.current = id;
+    track("view", id, { source: "detail" });
+  }, [id]);
+
+  // early returns come AFTER all hooks
   if (error) return <p className="text-red-600">{error}</p>;
   if (!p) return <p>Loading…</p>;
 
