@@ -1,0 +1,5 @@
+,Recall@12,NDCG@12,MAP@12,Hit@12
+Popularity (all-time),0.0161,0.0104,0.0058,0.0395
+Popularity (last 7 days),0.0306,0.0187,0.0105,0.0722
+Popularity (last 14 days),0.0303,0.0175,0.0093,0.0704
+Item-item bought-together,0.0535,0.0298,0.0177,0.0892
