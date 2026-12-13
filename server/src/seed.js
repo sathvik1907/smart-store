@@ -8,6 +8,8 @@ import User from "./models/User.js";
 
 await mongoose.connect(process.env.MONGO_URI);
 await Product.deleteMany({});
+await mongoose.connection.collection("events").deleteMany({});
+await mongoose.connection.collection("orders").deleteMany({});
 
 const csvPath = new URL("../../data/products.csv", import.meta.url);
 let products;
