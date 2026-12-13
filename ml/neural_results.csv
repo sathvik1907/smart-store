@@ -1,0 +1,6 @@
+split,model,epochs,Recall@12,NDCG@12,MAP@12,Hit@12
+val,twotower-id,24,0.0659,0.0436,0.0293,0.1121
+val,twotower-content,25,0.0631,0.0437,0.03,0.1095
+val,twotower-content,25,0.0631,0.0437,0.03,0.1095
+val,twotower-id,24,0.0659,0.0436,0.0293,0.1121
+test,twotower-id,24,0.0578,0.0363,0.0242,0.0953
