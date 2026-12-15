@@ -12,22 +12,31 @@ from split import load_data
 from metrics import evaluate
 from twotower import targets, K
 
+DAY0 = pd.Timestamp("2020-01-01")
+
+
+def day_numbers(dates):
+    return (dates - DAY0).dt.days.values.astype("int64")
+
 
 def build_hist(fit, n_users, L):
-    """(n_users, L) matrix of the user's most recent L item ids (+1; 0 = padding)."""
+    """Per user: the most recent L items (H, id+1, 0=padding) and their day numbers (D)."""
     d = fit.sort_values("date", kind="stable")
     rank = d.groupby("user").cumcount(ascending=False).values  # 0 = most recent
     keep = rank < L
     d, pos = d[keep], rank[keep]
     H = np.zeros((n_users, L), dtype="int64")
+    D = np.zeros((n_users, L), dtype="int64")
     H[d.user.values, L - 1 - pos] = d.i.values + 1
-    return torch.from_numpy(H)
+    D[d.user.values, L - 1 - pos] = day_numbers(d.date)
+    return torch.from_numpy(H), torch.from_numpy(D)
 
 
 class HistTower(nn.Module):
-    def __init__(self, n_items, dim, H):
+    def __init__(self, n_items, dim, H, D, tie=False):
         super().__init__()
         self.n_items = n_items
+        self.tie = tie
         self.item_emb = nn.Embedding(n_items, dim)
         self.hist_emb = nn.Embedding(n_items + 1, dim, padding_idx=0)
         nn.init.normal_(self.item_emb.weight, std=0.1)
@@ -35,31 +44,35 @@ class HistTower(nn.Module):
         with torch.no_grad():
             self.hist_emb.weight[0].zero_()
         self.register_buffer("H", H)
+        self.register_buffer("D", D)
 
     def item_vec(self, idx=None):
         if idx is None:
             idx = torch.arange(self.n_items)
         return F.normalize(self.item_emb(idx), dim=-1)
 
-    def user_vec(self, u, exclude=None):
+    def user_vec(self, u, exclude=None, before=None):
         h = self.H[u]
         mask = h > 0
-        if exclude is not None:  # leave the target item out of its own history
+        if before is not None:  # training: only items bought strictly before the target day
+            mask = mask & (self.D[u] < before[:, None])
+        if exclude is not None:  # and never the target item itself
             mask = mask & (h != (exclude + 1)[:, None])
-        e = self.hist_emb(h) * mask.unsqueeze(-1)
+        base = self.item_emb(h.clamp(min=1) - 1) if self.tie else self.hist_emb(h)
+        e = base * mask.unsqueeze(-1)
         cnt = mask.sum(1)
         v = e.sum(1) / cnt.clamp(min=1).unsqueeze(-1)
         return F.normalize(v, dim=-1), cnt
 
 
-def run_epoch(model, opt, u, i, args):
+def run_epoch(model, opt, u, i, t, args):
     model.train()
     perm = torch.randperm(len(u))
     total, n = 0.0, 0
     for s in range(0, len(u), args.bs):
         b = perm[s:s + args.bs]
-        ub, ib = u[b], i[b]
-        uv, cnt = model.user_vec(ub, exclude=ib)
+        ub, ib, tb = u[b], i[b], t[b]
+        uv, cnt = model.user_vec(ub, exclude=None if args.keep_repeats else ib, before=tb)
         keep = cnt > 0
         if keep.sum() < 2:
             continue
@@ -84,7 +97,7 @@ def recommend(model, users, k=K):
     out = {}
     for s in range(0, len(users), 2048):
         chunk = torch.tensor(users[s:s + 2048], dtype=torch.long)
-        uv, _ = model.user_vec(chunk)
+        uv, _ = model.user_vec(chunk)  # evaluation uses the user's FULL history
         top = torch.topk(uv @ iv.T, k, dim=1).indices.numpy()
         for u, r in zip(chunk.tolist(), top):
             out[u] = r.tolist()
@@ -94,17 +107,19 @@ def recommend(model, users, k=K):
 def train_once(fit, n_users, n_items, args, seed, val=None, epochs=None):
     """With `val`: train with early stopping. With `epochs`: train exactly that many."""
     torch.manual_seed(seed)
-    model = HistTower(n_items, args.dim, build_hist(fit, n_users, args.maxlen))
+    H, D = build_hist(fit, n_users, args.maxlen)
+    model = HistTower(n_items, args.dim, H, D, tie=args.tie)
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.wd)
     u, i = torch.tensor(fit.user.values), torch.tensor(fit.i.values)
+    t = torch.tensor(day_numbers(fit.date))
     if epochs is not None:
         for _ in range(epochs):
-            run_epoch(model, opt, u, i, args)
+            run_epoch(model, opt, u, i, t, args)
         return model, epochs, None
     users_v, truth_v = val
     best_r, best_ep, best_m = -1.0, 0, None
     for ep in range(1, args.epochs + 1):
-        loss = run_epoch(model, opt, u, i, args)
+        loss = run_epoch(model, opt, u, i, t, args)
         m = evaluate(recommend(model, users_v), truth_v, K)
         r = m[f"Recall@{K}"]
         if args.verbose:
@@ -121,12 +136,13 @@ def summarize(ms, key):
     return v.mean(), v.std()
 
 
-def export(model, full, items, best_ep, args, n_users):
+def export(model, full, items, best_ep, args):
     out = Path(__file__).parent / "artifacts"
     out.mkdir(exist_ok=True)
     with torch.no_grad():
         iv = model.item_vec().numpy().astype("float32")
-        hv = model.hist_emb.weight.numpy().astype("float32")  # row 0 = padding
+        hv = (np.vstack([np.zeros((1, iv.shape[1]), "float32"), model.item_emb.weight.numpy()])
+              if model.tie else model.hist_emb.weight.numpy()).astype("float32")  # row 0 = padding
     np.save(out / "item_vectors.npy", iv)
     np.save(out / "hist_embeddings.npy", hv)
     (out / "items.json").write_text(json.dumps([str(x) for x in items]))
@@ -170,6 +186,8 @@ def main():
     p.add_argument("--patience", type=int, default=5)
     p.add_argument("--seeds", type=int, default=2)
     p.add_argument("--verbose", action="store_true")
+    p.add_argument("--keep-repeats", action="store_true", help="do not hide earlier purchases of the target item")
+    p.add_argument("--tie", action="store_true", help="share one embedding table for history and targets")
     p.add_argument("--test", action="store_true", help="score TEST (final config only, once)")
     p.add_argument("--export", action="store_true", help="train on all data and save serving artifacts")
     args = p.parse_args()
@@ -212,7 +230,7 @@ def main():
     if args.export:
         full = pd.concat([train, val, test])
         model, _, _ = train_once(full, n_users, n_items, args, 0, epochs=ep)
-        export(model, full, items, ep, args, n_users)
+        export(model, full, items, ep, args)
 
 
 if __name__ == "__main__":
