@@ -1,0 +1,9 @@
+{
+  "dim": 64,
+  "n_items": 6000,
+  "maxlen": 50,
+  "epochs": 3,
+  "temp": 0.1,
+  "trained_through": "2020-09-22",
+  "k": 12
+}
