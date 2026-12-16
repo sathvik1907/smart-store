@@ -1,3 +1,4 @@
+import RecRow from "../components/RecRow";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import ProductCard from "../components/ProductCard";
@@ -28,6 +29,8 @@ export default function Home() {
   const input = "border rounded px-2 py-1 w-full text-sm";
 
   return (
+    <>
+    <RecRow title="Recommended for you" path="/recommendations" />
     <div className="grid md:grid-cols-[220px_1fr] gap-6">
       <aside className="space-y-4 bg-white border rounded-lg p-4 h-fit">
         <form onSubmit={(e) => { e.preventDefault(); update({ q: search }); }}>
@@ -84,5 +87,6 @@ export default function Home() {
         </div>
       </section>
     </div>
+    </>
   );
 }

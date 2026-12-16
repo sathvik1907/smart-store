@@ -1,3 +1,4 @@
+import RecRow from "../components/RecRow";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { api } from "../api";
@@ -28,6 +29,7 @@ export default function ProductDetail() {
   if (!p) return <p>Loading…</p>;
 
   return (
+    <>
     <div className="grid md:grid-cols-2 gap-8 bg-white border rounded-lg p-6">
       <img src={p.imageUrl} alt={p.title} className="w-full rounded bg-gray-100" />
       <div className="space-y-3">
@@ -38,5 +40,7 @@ export default function ProductDetail() {
         <button onClick={() => add(p)} className="bg-black text-white px-5 py-2 rounded">Add to cart</button>
       </div>
     </div>
+    <div className="mt-8"><RecRow title="More like this" path={`/products/${id}/similar`} /></div>
+    </>
   );
 }
