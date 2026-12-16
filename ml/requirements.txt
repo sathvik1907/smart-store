@@ -4,3 +4,5 @@ scikit-learn
 tqdm
 kaggle
 torch
+fastapi
+uvicorn
