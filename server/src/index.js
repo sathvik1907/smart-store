@@ -13,6 +13,7 @@ app.use(cors());
 app.use(express.json());
 app.use(morgan("dev"));
 
+app.use("/images", express.static("C:/smartstore-data/images", { maxAge: "7d" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);

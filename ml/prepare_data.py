@@ -60,7 +60,7 @@ a["category"] = a.product_group_name
 # H&M prices are anonymised/normalised, so scale them to look like dollars
 a["price"] = (a.article_id.map(mean_price) * 1000).round(2).clip(lower=1)
 a["description"] = a.detail_desc.fillna("")
-a["imageUrl"] = "https://picsum.photos/seed/" + a.externalId + "/400/500"  # real images come later
+a["imageUrl"] = "/images/" + a.externalId.str.zfill(10) + ".jpg"
 a[["externalId", "title", "category", "price", "description", "imageUrl"]].to_csv(
     DATA / "products.csv", index=False
 )
