@@ -1,5 +1,7 @@
 # SmartStore: MERN e-commerce with a neural recommender
 
+![CI](https://github.com/sathvik1907/smart-store/actions/workflows/ci.yml/badge.svg)
+
 A full-stack online fashion store (React, Express, MongoDB) with a PyTorch-trained two-tower recommender, image-based "More like this", event tracking and an A/B testing dashboard. Built on 6,000 real H&M products.
 
 ## Architecture
@@ -123,7 +125,7 @@ ml/       data prep, baselines, two-tower training, image embeddings, FastAPI se
 
 ## Known limitations
 
-- Event endpoints are not rate limited or signed, so clients could post fake clicks.
+- Event endpoints are rate limited but not signed, so a determined client could still post fake clicks.
 - No real traffic, so online results are simulated.
 - Catalog and interactions are a 6,000-item sample of the H&M data.
 - Docker files and a deployment are not included yet.

@@ -1,27 +1,36 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import Order from "../models/Order.js";
 import Product from "../models/Product.js";
-import { protect } from "../middleware/auth.js";
 import Event from "../models/Event.js";
+import { protect } from "../middleware/auth.js";
 
 const router = Router();
+const MAX_LINES = 50;
+const MAX_QTY = 20;
 
 router.post("/", protect, async (req, res, next) => {
   try {
-    const { items } = req.body; // [{ productId, qty }]
+    const { items } = req.body || {};
     if (!Array.isArray(items) || !items.length) return res.status(400).json({ message: "Cart is empty" });
+    if (items.length > MAX_LINES) return res.status(400).json({ message: `At most ${MAX_LINES} lines per order` });
+    if (!items.every((i) => i && mongoose.isValidObjectId(i.productId)))
+      return res.status(400).json({ message: "Invalid product in cart" });
 
-    const products = await Product.find({ _id: { $in: items.map((i) => i.productId) } });
+    const ids = [...new Set(items.map((i) => String(i.productId)))];
+    const products = await Product.find({ _id: { $in: ids } });
     const byId = new Map(products.map((p) => [String(p._id), p]));
 
     const lines = items.map((i) => {
       const p = byId.get(String(i.productId));
       if (!p) throw Object.assign(new Error("Product no longer exists"), { status: 400 });
-      return { product: p._id, title: p.title, price: p.price, qty: Math.max(1, Number(i.qty) || 1) };
+      const qty = Math.min(MAX_QTY, Math.max(1, Math.floor(Number(i.qty)) || 1));
+      return { product: p._id, title: p.title, price: p.price, qty };
     });
     const total = lines.reduce((s, l) => s + l.price * l.qty, 0);
     const order = await Order.create({ user: req.user._id, items: lines, total });
-        // log purchases for the recommender; never fail the order if logging fails
+
+    // log purchases for the recommender; never fail the order if logging fails
     Event.insertMany(
       lines.map((l) => ({
         user: req.user._id,
@@ -30,6 +39,7 @@ router.post("/", protect, async (req, res, next) => {
         type: "purchase",
       }))
     ).catch((err) => console.error("Event logging failed:", err.message));
+
     res.status(201).json(order);
   } catch (e) { next(e); }
 });

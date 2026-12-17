@@ -8,24 +8,47 @@ import productRoutes from "./routes/products.js";
 import orderRoutes from "./routes/orders.js";
 import eventRoutes from "./routes/events.js";
 import recRoutes from "./routes/recs.js";
+import { securityHeaders, makeLimiter } from "./security.js";
+
+const secret = process.env.JWT_SECRET || "";
+if (secret.length < 16 || secret.startsWith("change_this")) {
+  if (process.env.NODE_ENV === "production") {
+    console.error("JWT_SECRET is missing, too short or still a placeholder. Refusing to start.");
+    process.exit(1);
+  }
+  console.warn("WARNING: JWT_SECRET is missing, short or a placeholder. Use a long random value.");
+}
+
+const IMAGES_DIR = process.env.IMAGES_DIR || "C:/smartstore-data/images";
+const origins = (process.env.CLIENT_ORIGIN || "").split(",").map((s) => s.trim()).filter(Boolean);
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+if (process.env.TRUST_PROXY) {
+  // set when running behind a reverse proxy so rate limits use the real client IP
+  const n = Number(process.env.TRUST_PROXY);
+  app.set("trust proxy", Number.isNaN(n) ? process.env.TRUST_PROXY : n);
+}
+app.use(securityHeaders);
+app.use(cors(origins.length ? { origin: origins } : undefined));
+app.use(express.json({ limit: "100kb" }));
 app.use(morgan("dev"));
 
-app.use("/images", express.static("C:/smartstore-data/images", { maxAge: "7d" }));
+app.use("/images", express.static(IMAGES_DIR, { maxAge: "7d" }));
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
+
+app.use("/api", makeLimiter({ windowMs: 15 * 60 * 1000, limit: 1500 }));
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
-app.use("/api/events", eventRoutes);
+app.use("/api/events", makeLimiter({ windowMs: 60 * 1000, limit: 240 }), eventRoutes);
 app.use("/api", recRoutes);
 
 // central error handler
 app.use((err, _req, res, _next) => {
-  console.error(err);
-  res.status(err.status || 500).json({ message: err.message || "Server error" });
+  const status = err.status || 500;
+  if (status >= 500) console.error(err);
+  const hide = status >= 500 && process.env.NODE_ENV === "production";
+  res.status(status).json({ message: hide ? "Server error" : err.message || "Server error" });
 });
 
 await mongoose.connect(process.env.MONGO_URI);
