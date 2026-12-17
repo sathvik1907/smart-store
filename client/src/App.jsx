@@ -7,6 +7,7 @@ import Cart from "./pages/Cart";
 import AuthPage from "./pages/AuthPage";
 import Orders from "./pages/Orders";
 import Admin from "./pages/Admin";
+import Analytics from "./pages/Analytics";
 
 export default function App() {
   return (
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/register" element={<AuthPage mode="register" />} />
           <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
           <Route path="/admin" element={<ProtectedRoute admin><Admin /></ProtectedRoute>} />
+          <Route path="/admin/analytics" element={<ProtectedRoute admin><Analytics /></ProtectedRoute>} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

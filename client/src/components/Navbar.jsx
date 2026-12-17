@@ -11,6 +11,7 @@ export default function Navbar() {
         <Link to="/" className="font-bold text-lg">SmartStore</Link>
         <div className="ml-auto flex items-center gap-4 text-sm">
           {user?.role === "admin" && <Link to="/admin" className="hover:underline">Admin</Link>}
+          {user?.role === "admin" && <Link to="/admin/analytics" className="hover:underline">Analytics</Link>}
           {user && <Link to="/orders" className="hover:underline">Orders</Link>}
           <Link to="/cart" className="hover:underline">Cart ({count})</Link>
           {user ? (

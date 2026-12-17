@@ -30,7 +30,7 @@ export default function Home() {
 
   return (
     <>
-    <RecRow title="Recommended for you" path="/recommendations" />
+    <RecRow title="Recommended for you" path="/recommendations" experiment />
     <div className="grid md:grid-cols-[220px_1fr] gap-6">
       <aside className="space-y-4 bg-white border rounded-lg p-4 h-fit">
         <form onSubmit={(e) => { e.preventDefault(); update({ q: search }); }}>

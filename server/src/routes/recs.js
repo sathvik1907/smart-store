@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { Router } from "express";
 import Event from "../models/Event.js";
 import Product from "../models/Product.js";
@@ -5,6 +6,13 @@ import { optionalAuth } from "../middleware/auth.js";
 
 const router = Router();
 const ML = process.env.ML_URL || "http://localhost:8000";
+const HISTORY_TYPES = ["view", "add_to_cart", "purchase"]; // never impressions/clicks (feedback loop)
+
+// stable 50/50 split per session
+function assignArm(unit) {
+  const h = crypto.createHash("sha256").update("recs-exp-v1:" + unit).digest();
+  return h[0] % 2 === 0 ? "neural" : "popular";
+}
 
 async function ml(path, body) {
   const ctrl = new AbortController();
@@ -23,7 +31,6 @@ async function ml(path, body) {
   }
 }
 
-// fallback: most purchased products in the events collection, else newest
 async function popularIds(limit, exclude = []) {
   const rows = await Event.aggregate([
     { $match: { type: "purchase" } },
@@ -46,23 +53,31 @@ async function toProducts(externalIds) {
 router.get("/recommendations", optionalAuth, async (req, res, next) => {
   try {
     const sid = String(req.query.sessionId || "").slice(0, 64);
+    const unit = sid || String(req.user?._id || "");
+    let arm = unit ? assignArm(unit) : "neural";
+    // dev-only override for testing
+    if (process.env.NODE_ENV !== "production" && ["neural", "popular"].includes(req.query.arm)) arm = req.query.arm;
+
     const who = req.user ? { user: req.user._id } : sid ? { sessionId: sid } : null;
     let history = [];
     if (who) {
-      const evs = await Event.find(who).sort({ createdAt: 1 }).limit(200).populate("product", "externalId");
+      const evs = await Event.find({ ...who, type: { $in: HISTORY_TYPES } })
+        .sort({ createdAt: 1 }).limit(200).populate("product", "externalId");
       history = evs.map((e) => e.product?.externalId).filter(Boolean);
     }
+    const warm = history.length > 0;
     const k = 12;
     try {
-      const r = await ml("/recommend", { history, k });
+      // the popular arm sends an empty history, so the service returns its recent-popularity list
+      const r = await ml("/recommend", { history: arm === "neural" ? history : [], k });
       const items = await toProducts(r.items);
-      if (items.length) return res.json({ items, variant: "twotower-" + r.source });
+      if (items.length) return res.json({ items, arm, warm, variant: `${arm}-${r.source}` });
     } catch {
       /* fall through to popularity */
     }
     const ids = await popularIds(k);
     const items = await Product.find({ _id: { $in: ids } });
-    res.json({ items, variant: "fallback-popular" });
+    res.json({ items, arm: "fallback", warm, variant: "fallback-popular" });
   } catch (e) { next(e); }
 });
 
