@@ -8,6 +8,7 @@ import productRoutes from "./routes/products.js";
 import orderRoutes from "./routes/orders.js";
 import eventRoutes from "./routes/events.js";
 import recRoutes from "./routes/recs.js";
+import lookRoutes from "./routes/look.js";
 import { securityHeaders, makeLimiter } from "./security.js";
 
 const secret = process.env.JWT_SECRET || "";
@@ -42,6 +43,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/events", makeLimiter({ windowMs: 60 * 1000, limit: 240 }), eventRoutes);
 app.use("/api", recRoutes);
+app.use("/api", lookRoutes);
 
 // central error handler
 app.use((err, _req, res, _next) => {

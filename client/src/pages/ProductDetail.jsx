@@ -42,6 +42,7 @@ export default function ProductDetail() {
       </div>
     </div>
     <div className="mt-8"><RecRow title="More like this" path={`/products/${id}/similar`} /></div>
+    <div className="mt-8"><RecRow title="Complete the look" path={`/products/${id}/look`} /></div>
     </>
   );
 }

@@ -95,3 +95,18 @@ def similar(ext_id: str, k: int = Query(12, ge=1, le=50),
         raise HTTPException(status_code=404, detail="unknown item")
     items, used = _similar(ext_id, k, mode)
     return {"items": list(items), "source": used}
+
+
+# ---------- Complete the Look ----------
+LOOK_PATH = ART / "look.json"
+LOOK = json.loads(LOOK_PATH.read_text()) if LOOK_PATH.exists() else None
+
+
+@app.get("/look/{ext_id}")
+def look(ext_id: str, k: int = Query(6, ge=1, le=12)):
+    if ext_id not in IDX:
+        raise HTTPException(status_code=404, detail="unknown item")
+    if LOOK is None:
+        raise HTTPException(status_code=503, detail="look artifact missing")
+    rows = LOOK["neighbors"].get(ext_id, [])[:k]
+    return {"items": [r[0] for r in rows], "sources": ["basket" if r[1] else "popular" for r in rows]}
