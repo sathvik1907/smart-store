@@ -65,12 +65,12 @@ export default function Analytics() {
         </p>
       )}
       {error && <p className="text-red-600">{error}</p>}
-      {!d ? <p>Loading?</p> : (
+      {!d ? <p>Loading...</p> : (
         <>
           <Table title="Warm sessions (had history, the comparison that matters)" data={d.warm} />
           {c && (
             <div className="bg-white border rounded-lg p-4 text-sm space-y-1">
-              <p>Difference in session CTR (neural ? popular): <b>{(c.diff * 100).toFixed(2)} pts</b>{" "}
+              <p>Difference in session CTR (neural - popular): <b>{(c.diff * 100).toFixed(2)} pts</b>{" "}
                 (95% CI {(c.lo * 100).toFixed(2)} to {(c.hi * 100).toFixed(2)})</p>
               <p>{verdict}</p>
               <p className="text-gray-500">Unit of analysis is the session, because impressions within a session are not independent.</p>

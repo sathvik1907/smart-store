@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { track } from "../tracking";
+import { PLACEHOLDER } from "../placeholder";
 
 // trackCtx = { variant, source } when this card is part of an A/B-tested row
 export default function ProductCard({ product, trackCtx }) {
@@ -13,7 +14,7 @@ export default function ProductCard({ product, trackCtx }) {
           src={product.imageUrl}
           alt={product.title}
           loading="lazy"
-          onError={(e) => { e.currentTarget.style.visibility = "hidden"; }}
+          onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = PLACEHOLDER; }}
           className="w-full aspect-[4/5] object-cover bg-gray-100"
         />
       </Link>

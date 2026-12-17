@@ -4,6 +4,7 @@ import { useParams } from "react-router-dom";
 import { api } from "../api";
 import { useCart } from "../context/CartContext";
 import { track } from "../tracking";
+import { PLACEHOLDER } from "../placeholder";
 
 export default function ProductDetail() {
   const { id } = useParams();
@@ -31,7 +32,7 @@ export default function ProductDetail() {
   return (
     <>
     <div className="grid md:grid-cols-2 gap-8 bg-white border rounded-lg p-6">
-      <img src={p.imageUrl} alt={p.title} className="w-full rounded bg-gray-100" />
+      <img src={p.imageUrl} alt={p.title} onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = PLACEHOLDER; }} className="w-full rounded bg-gray-100" />
       <div className="space-y-3">
         <p className="text-sm text-gray-500">{p.category}</p>
         <h1 className="text-2xl font-bold">{p.title}</h1>
