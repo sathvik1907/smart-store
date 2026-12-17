@@ -51,6 +51,10 @@ The first history-based model scored only **Recall@12 0.0264** on test, about ha
 1. **Same-day leakage:** in training, other items from the target's own basket were in the user's history. Fixed by using only items bought strictly before the target day.
 2. **Untied embeddings:** history items and target items used separate embedding tables. Sharing one table raised validation Recall from 0.0335 to 0.0612.
 
+## Explainable recommendations
+
+Each recommended item carries a reason. The history-based model scores an item as a sum over the user's history items, so the score splits exactly into one contribution per history item. The reason names the history item with the largest contribution ("Based on your interest in ..."). Tests recompute this independently and check that the contributions add up to the model score. Popularity fallbacks are labelled as popular, not dressed up as personalised. The explanation says which history item the model is most aligned with, not that this item caused the recommendation. The A/B test now compares model plus explanation against popularity plus label.
+
 ## Image similarity
 
 ResNet50 embeddings (2048-d) of 5,992 product photos. Quality check: the top-5 image neighbours of a product share its metadata label far more often than chance.

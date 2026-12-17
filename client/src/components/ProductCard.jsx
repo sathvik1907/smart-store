@@ -21,6 +21,9 @@ export default function ProductCard({ product, trackCtx }) {
       <div className="p-3 flex flex-col gap-1 flex-1">
         <Link to={`/product/${product._id}`} onClick={logClick} className="font-medium text-sm hover:underline line-clamp-2">{product.title}</Link>
         <span className="text-xs text-gray-500">{product.category}</span>
+        {product.reason && (
+          <span className="text-xs text-indigo-600 line-clamp-2" title={product.reason.text}>{product.reason.text}</span>
+        )}
         <div className="mt-auto flex items-center justify-between pt-2">
           <span className="font-semibold">${product.price.toFixed(2)}</span>
           <button onClick={() => { logClick(); add(product); }} className="text-sm bg-black text-white px-3 py-1 rounded">Add</button>

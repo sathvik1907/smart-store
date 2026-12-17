@@ -38,6 +38,23 @@ def top_k(scores, k, banned):
     return [int(i) for i in order if np.isfinite(scores[i])]
 
 
+def explain(out, ids):
+    """Exact explanation. score(i) = IV[i] . normalise(mean(HV[history])) is a sum over history
+    items, so each history item has a measurable contribution IV[i] . HV[item]."""
+    contrib = IV[out] @ HV[np.array(ids) + 1].T            # (n_recs, n_history)
+    reasons = []
+    for row, i in enumerate(out):
+        c = contrib[row].astype("float64").copy()
+        for j, h in enumerate(ids):
+            if h == i:                                      # an item cannot explain itself
+                c[j] = -np.inf
+        if np.isfinite(c).any():
+            reasons.append({"item": ITEMS[i], "type": "because", "because": ITEMS[ids[int(np.argmax(c))]]})
+        else:
+            reasons.append({"item": ITEMS[i], "type": "history"})
+    return reasons
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "items": len(ITEMS), "images": int(HAS.sum()),
@@ -50,11 +67,12 @@ def recommend(req: RecRequest):
     ids = [IDX[h] for h in req.history if h in IDX][-MAXLEN:]
     if not ids:  # cold start: recent popularity
         out = [i for i in POP if i not in banned][:req.k]
-        return {"items": [ITEMS[i] for i in out], "source": "popular"}
+        return {"items": [ITEMS[i] for i in out], "source": "popular",
+                "reasons": [{"item": ITEMS[i], "type": "popular"} for i in out]}
     v = HV[np.array(ids) + 1].mean(axis=0)
     v = v / max(float(np.linalg.norm(v)), 1e-12)
     out = top_k(IV @ v, req.k, banned)
-    return {"items": [ITEMS[i] for i in out], "source": "model"}
+    return {"items": [ITEMS[i] for i in out], "source": "model", "reasons": explain(out, ids)}
 
 
 @lru_cache(maxsize=20000)

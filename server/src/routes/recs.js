@@ -50,6 +50,31 @@ async function toProducts(externalIds) {
   return externalIds.map((e) => byExt.get(e)).filter(Boolean);
 }
 
+// Attach the explanation computed by the model service to each product.
+// Reasons come from the model's own score decomposition, never from templates chosen at random.
+async function withReasons(products, reasons) {
+  const list = Array.isArray(reasons) ? reasons : [];
+  const byItem = new Map(list.map((r) => [r.item, r]));
+  const becauseExt = [...new Set(list.map((r) => r.because).filter(Boolean))];
+  const bp = becauseExt.length
+    ? await Product.find({ externalId: { $in: becauseExt } }).select("title externalId")
+    : [];
+  const bpByExt = new Map(bp.map((p) => [p.externalId, p]));
+  return products.map((p) => {
+    const r = byItem.get(p.externalId);
+    let reason = { type: "model", text: "Recommended for you" };
+    if (r?.type === "because" && bpByExt.has(r.because)) {
+      const b = bpByExt.get(r.because);
+      reason = { type: "because", text: `Based on your interest in ${b.title}`, because: { _id: b._id, title: b.title } };
+    } else if (r?.type === "popular") {
+      reason = { type: "popular", text: "Popular right now" };
+    } else if (r?.type === "history") {
+      reason = { type: "history", text: "Matches your recent activity" };
+    }
+    return { ...p.toObject(), reason };
+  });
+}
+
 router.get("/recommendations", optionalAuth, async (req, res, next) => {
   try {
     const sid = String(req.query.sessionId || "").slice(0, 64);
@@ -70,13 +95,17 @@ router.get("/recommendations", optionalAuth, async (req, res, next) => {
     try {
       // the popular arm sends an empty history, so the service returns its recent-popularity list
       const r = await ml("/recommend", { history: arm === "neural" ? history : [], k });
-      const items = await toProducts(r.items);
-      if (items.length) return res.json({ items, arm, warm, variant: `${arm}-${r.source}` });
+      const prods = await toProducts(r.items);
+      if (prods.length) {
+        const items = await withReasons(prods, r.reasons);
+        return res.json({ items, arm, warm, variant: `${arm}-${r.source}` });
+      }
     } catch {
       /* fall through to popularity */
     }
     const ids = await popularIds(k);
-    const items = await Product.find({ _id: { $in: ids } });
+    const docs = await Product.find({ _id: { $in: ids } });
+    const items = docs.map((p) => ({ ...p.toObject(), reason: { type: "popular", text: "Popular in the store" } }));
     res.json({ items, arm: "fallback", warm, variant: "fallback-popular" });
   } catch (e) { next(e); }
 });
@@ -87,12 +116,17 @@ router.get("/products/:id/similar", async (req, res, next) => {
     if (!p) return res.status(404).json({ message: "Product not found" });
     try {
       const r = await ml(`/similar/${encodeURIComponent(p.externalId)}?k=8`);
-      const items = await toProducts(r.items);
-      if (items.length) return res.json({ items, variant: "similar-" + r.source });
+      const prods = await toProducts(r.items);
+      if (prods.length) {
+        const text = r.source === "image" ? "Looks similar" : "Similar buying patterns";
+        const items = prods.map((x) => ({ ...x.toObject(), reason: { type: "similar-" + r.source, text } }));
+        return res.json({ items, variant: "similar-" + r.source });
+      }
     } catch {
       /* fall through */
     }
-    const items = await Product.find({ category: p.category, _id: { $ne: p._id } }).limit(8);
+    const docs = await Product.find({ category: p.category, _id: { $ne: p._id } }).limit(8);
+    const items = docs.map((x) => ({ ...x.toObject(), reason: { type: "category", text: "Same category" } }));
     res.json({ items, variant: "fallback-category" });
   } catch (e) { next(e); }
 });
