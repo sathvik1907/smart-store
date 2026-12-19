@@ -9,7 +9,7 @@
     "start": "node src/index.js",
     "seed": "node src/seed.js",
     "export-events": "node src/exportEvents.js",
-    "test": "node --test tests/security.test.js tests/hardening.test.js tests/api.test.js tests/explain.test.js tests/look.test.js tests/parse.test.js tests/search.test.js",
+    "test": "node --test tests/security.test.js tests/hardening.test.js tests/api.test.js tests/explain.test.js tests/look.test.js tests/parse.test.js tests/search.test.js tests/visual.test.js",
     "attrs": "node src/addAttributes.js",
     "eval-search": "node src/evalSearch.js"
   },

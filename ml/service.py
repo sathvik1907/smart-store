@@ -110,3 +110,9 @@ def look(ext_id: str, k: int = Query(6, ge=1, le=12)):
         raise HTTPException(status_code=503, detail="look artifact missing")
     rows = LOOK["neighbors"].get(ext_id, [])[:k]
     return {"items": [r[0] for r in rows], "sources": ["basket" if r[1] else "popular" for r in rows]}
+
+
+# ---------- Visual search by upload ----------
+from visual import make_router  # noqa: E402
+
+app.include_router(make_router(IMG, HAS, ITEMS, top_k))

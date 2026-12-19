@@ -28,6 +28,7 @@ export default function Navbar() {
           />
         </form>
         <div className="ml-auto flex items-center gap-4 text-sm">
+          <Link to="/visual" className="hover:underline">Search by photo</Link>
           {user?.role === "admin" && <Link to="/admin" className="hover:underline">Admin</Link>}
           {user?.role === "admin" && <Link to="/admin/analytics" className="hover:underline">Analytics</Link>}
           {user && <Link to="/orders" className="hover:underline">Orders</Link>}

@@ -10,6 +10,7 @@ import eventRoutes from "./routes/events.js";
 import recRoutes from "./routes/recs.js";
 import lookRoutes from "./routes/look.js";
 import searchRoutes from "./routes/search.js";
+import visualRoutes from "./routes/visual.js";
 import { securityHeaders, makeLimiter } from "./security.js";
 
 const secret = process.env.JWT_SECRET || "";
@@ -46,6 +47,7 @@ app.use("/api/events", makeLimiter({ windowMs: 60 * 1000, limit: 240 }), eventRo
 app.use("/api", recRoutes);
 app.use("/api", lookRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/visual-search", makeLimiter({ windowMs: 60 * 1000, limit: 20, message: "Too many photo searches, please wait a minute." }), visualRoutes);
 
 // central error handler
 app.use((err, _req, res, _next) => {

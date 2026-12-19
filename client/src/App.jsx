@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import ProductDetail from "./pages/ProductDetail";
 import Cart from "./pages/Cart";
 import SearchPage from "./pages/SearchPage";
+import VisualSearch from "./pages/VisualSearch";
 import AuthPage from "./pages/AuthPage";
 import Orders from "./pages/Orders";
 import Admin from "./pages/Admin";
@@ -20,6 +21,7 @@ export default function App() {
           <Route path="/product/:id" element={<ProductDetail />} />
           <Route path="/cart" element={<Cart />} />
           <Route path="/search" element={<SearchPage />} />
+          <Route path="/visual" element={<VisualSearch />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/register" element={<AuthPage mode="register" />} />
           <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />

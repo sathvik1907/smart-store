@@ -110,3 +110,11 @@ test("empty input", () => {
   assert.equal(r.minPrice, null);
   assert.equal(r.maxPrice, null);
 });
+
+test("singular and plural catalog values that collide are both matched", () => {
+  const v = buildVocab({ types: ["Earring", "Earrings", "Flat shoe", "Flat shoes", "Dress"], colours: [], categories: [] });
+  const r = parseQuery("earrings under 50", v);
+  assert.deepEqual([...r.types].sort(), ["Earring", "Earrings"]);
+  assert.deepEqual([...parseQuery("flat shoes", v).types].sort(), ["Flat shoe", "Flat shoes"]);
+  assert.deepEqual(parseQuery("dresses", v).types, ["Dress"]);
+});
