@@ -6,3 +6,7 @@ kaggle
 torch
 fastapi
 uvicorn
+Pillow
+onnx
+onnxruntime
+torchvision

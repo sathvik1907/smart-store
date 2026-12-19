@@ -71,6 +71,32 @@ Sessions are split 50/50 (sticky hash) between the neural model and the populari
 
 **Important:** the store has no real traffic, so the dashboard was demonstrated with simulated sessions (labeled in the UI). Recommendations were real, but clicks came from an assumed behaviour model. The simulated result (46.8% vs 25.1%, +21.7 points, 95% CI 12.6 to 30.9) shows the pipeline works. It is **not evidence that the model wins with real shoppers**.
 
+## Visual search by photo
+
+Users can upload a photo and get catalog items that look similar. The model is an ImageNet-pretrained ResNet50 (not fine-tuned on fashion) with its classifier removed, exported to ONNX and served with ONNX Runtime, so the ML service does not need PyTorch at serving time. The uploaded photo's 2048-d embedding is compared by cosine similarity with the precomputed embeddings of the 5,992 catalog photos.
+
+- Uploads: JPEG, PNG or WebP, up to 5 MB and 25 megapixels, EXIF rotation applied, transparency flattened onto white. Photos are processed in memory and not stored. The endpoint is rate limited.
+- The serving-side preprocessing is a Pillow/numpy re-implementation of torchvision's transform. Tests check that it matches torchvision on several image shapes, and that the ONNX embeddings of catalog photos match the stored PyTorch vectors (cosine above 0.999).
+- The ONNX model (about 94 MB) is not in the repository. Create it with `python ml/export_onnx.py`.
+
+### Robustness (`python ml/eval_visual.py`)
+
+400 catalog photos were used as queries after synthetic distortions, searching all 5,992 photos. "Same product type" is the share of the top 5 other results with the query's product type (chance is about 6%).
+
+| Query variant | Original is top-1 | Original in top-10 | Same product type |
+|---|---|---|---|
+| Same photo | 100.0% | 100.0% | 68.1% |
+| Crop to 60-85% | 74.5% | 92.0% | 56.2% |
+| JPEG q30, half size | 65.5% | 85.5% | 57.6% |
+| Brightness/contrast | 93.8% | 95.5% | 64.7% |
+| Mirrored | 100.0% | 100.0% | 68.4% |
+| Product on coloured background | 60.8% | 85.5% | 55.7% |
+| All combined | 25.2% | 50.2% | 40.9% |
+
+Limits: these are synthetic distortions of studio photos, not real user photos, from one random sample of 400 queries (differences of a few points between rows are within noise). The model matches overall appearance (shape, colour, texture). There is no check that an upload is clothing, and photos with busy backgrounds or people will match less well. Latency was about 25 to 65 ms per query on a laptop CPU, which is not a server figure.
+
+## Tests
+
 ## Tests
 
 - `ml/tests`: 25 pytest tests (metrics, time split, same-day leakage fix, FastAPI service contract).
