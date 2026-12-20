@@ -95,12 +95,42 @@ Users can upload a photo and get catalog items that look similar. The model is a
 
 Limits: these are synthetic distortions of studio photos, not real user photos, from one random sample of 400 queries (differences of a few points between rows are within noise). The model matches overall appearance (shape, colour, texture). There is no check that an upload is clothing, and photos with busy backgrounds or people will match less well. Latency was about 25 to 65 ms per query on a laptop CPU, which is not a server figure.
 
-## Tests
+## Complete the Look
+
+Product pages show items that complete an outfit. For an item, candidates are the items most often bought in the same basket (same user, same day), restricted to complementary categories: upper body with lower body, shoes, accessories and bags; full body with shoes, accessories and bags; shoes, accessories and bags with tops, bottoms and full-body garments. Items in categories with no rule (underwear, swimwear, socks and tights, nightwear) get no row. If an item has fewer than 12 basket-backed partners, the remaining slots are filled with recently popular items from the complementary categories, and the page labels them "Popular with this kind of item" instead of "Often bought together" (83.3% of exported slots are basket-backed). This is a co-purchase count ranking, not a learned model.
+
+Co-purchase counts are divided by sqrt(n_i * n_j) plus a shrinkage constant. On validation, Recall@8 rose with the constant (0.0551 at 0, 0.0586 at 10, 0.0624 at 100) and stopped changing from about 100 upwards, where the ranking is effectively the raw co-purchase count. The value 100 was chosen as the smallest on that plateau.
+
+| Week | Anchors | Co-purchase Hit@8 | Co-purchase Recall@8 | Popular-in-category Hit@8 | Popular-in-category Recall@8 |
+|---|---|---|---|---|---|
+| Validation | 5,626 | 0.1047 | 0.0624 | 0.0754 | 0.0374 |
+| Test | 5,282 | 0.0933 | 0.0585 | 0.1000 | 0.0515 |
+
+How to read this: the co-purchase ranking clearly beat the category-popularity baseline on validation, but on the test week the Recall advantage was small (0.0585 vs 0.0515) and the baseline had the higher Hit@8. The baseline itself improved a lot between the two weeks, which suggests that the test week favoured popular items, but with correlated anchors (several per basket) and no confidence interval these numbers cannot separate that from noise. The evidence that this signal adds much beyond popularity is therefore weak. The test set was scored more than once, because the exported shrinkage constant was changed from 10 to 100 after a wider validation sweep.
 
 ## Tests
 
-- `ml/tests`: 25 pytest tests (metrics, time split, same-day leakage fix, FastAPI service contract).
-- `server/tests`: 16 API integration tests (auth and roles, server-side order pricing, event rules, A/B endpoints).
+## Tests
+
+## Complete the Look
+
+Product pages show items that complete an outfit. For an item, candidates are the items most often bought in the same basket (same user, same day), restricted to complementary categories: upper body with lower body, shoes, accessories and bags; full body with shoes, accessories and bags; shoes, accessories and bags with tops, bottoms and full-body garments. Items in categories with no rule (underwear, swimwear, socks and tights, nightwear) get no row. If an item has fewer than 12 basket-backed partners, the remaining slots are filled with recently popular items from the complementary categories, and the page labels them "Popular with this kind of item" instead of "Often bought together" (83.3% of exported slots are basket-backed). This is a co-purchase count ranking, not a learned model.
+
+Co-purchase counts are divided by sqrt(n_i * n_j) plus a shrinkage constant. On validation, Recall@8 rose with the constant (0.0551 at 0, 0.0586 at 10, 0.0624 at 100) and stopped changing from about 100 upwards, where the ranking is effectively the raw co-purchase count. The value 100 was chosen as the smallest on that plateau.
+
+| Week | Anchors | Co-purchase Hit@8 | Co-purchase Recall@8 | Popular-in-category Hit@8 | Popular-in-category Recall@8 |
+|---|---|---|---|---|---|
+| Validation | 5,626 | 0.1047 | 0.0624 | 0.0754 | 0.0374 |
+| Test | 5,282 | 0.0933 | 0.0585 | 0.1000 | 0.0515 |
+
+How to read this: the co-purchase ranking clearly beat the category-popularity baseline on validation, but on the test week the Recall advantage was small (0.0585 vs 0.0515) and the baseline had the higher Hit@8. The baseline itself improved a lot between the two weeks, which suggests that the test week favoured popular items, but with correlated anchors (several per basket) and no confidence interval these numbers cannot separate that from noise. The evidence that this signal adds much beyond popularity is therefore weak. The test set was scored more than once, because the exported shrinkage constant was changed from 10 to 100 after a wider validation sweep.
+
+## Tests
+
+## Tests
+
+- `ml/tests`: 50 pytest tests (metrics, time split, same-day leakage fix, explanations, Complete the Look, structured-search attributes, visual search, FastAPI service contract).
+- `server/tests`: 55 tests (API integration and parser unit tests: auth and roles, server-side order pricing, validation and rate limits, event rules, A/B endpoints, explanations, Complete the Look, structured search, visual search).
 
 ## Run it locally
 
