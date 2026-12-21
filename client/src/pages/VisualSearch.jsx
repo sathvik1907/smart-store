@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, API_BASE } from "../api";
 import { PLACEHOLDER } from "../placeholder";
 import ProductCard from "../components/ProductCard";
 
@@ -54,7 +54,7 @@ export default function VisualSearch() {
     try {
       let blob;
       try { blob = await shrink(file); } catch { throw new Error("Could not read that image. Try a JPEG, PNG or WebP."); }
-      const res = await fetch("/api/visual-search", { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
+      const res = await fetch(`${API_BASE}/api/visual-search`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: blob });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Search failed");
       setItems(data.items);
