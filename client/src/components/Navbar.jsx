@@ -1,11 +1,17 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
+import { useCurrency } from "../context/CurrencyContext";
+
+const link = ({ isActive }) =>
+  "text-xs uppercase tracking-[0.12em] py-1 border-b transition-colors whitespace-nowrap " +
+  (isActive ? "border-ink text-ink font-medium" : "border-transparent text-muted hover:text-ink");
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { count } = useCart();
+  const { code, setCode, currencies, formatPrice } = useCurrency();
   const navigate = useNavigate();
   const [q, setQ] = useState("");
 
@@ -16,33 +22,62 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="bg-white border-b sticky top-0 z-10">
-      <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-5">
-        <Link to="/" className="font-bold text-lg">SmartStore</Link>
-        <form onSubmit={submit} className="flex-1 max-w-md">
+    <header className="sticky top-0 z-20 bg-paper/95 backdrop-blur border-b border-rule">
+      <div className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Link to="/" className="font-serif text-2xl tracking-[0.2em] uppercase text-ink shrink-0">SmartStore</Link>
+
+        <form onSubmit={submit} role="search" className="relative order-3 lg:order-none w-full lg:w-auto lg:flex-1 lg:min-w-[200px] lg:max-w-xs">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 w-4 h-4 text-muted"
+          >
+            <circle cx="11" cy="11" r="7" />
+            <path d="m20 20-3.5-3.5" strokeLinecap="square" />
+          </svg>
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder='Try "black trousers under $50"'
-            className="w-full border rounded px-3 py-1 text-sm"
+            placeholder={`Search, e.g. "trousers under ${formatPrice(50)}"`}
+            aria-label="Search products"
+            className="w-full bg-transparent border-b border-rule pl-6 py-1.5 text-sm placeholder:text-muted focus:border-ink outline-none"
           />
         </form>
-        <div className="ml-auto flex items-center gap-4 text-sm">
-          <Link to="/visual" className="hover:underline">Search by photo</Link>
-          {user?.role === "admin" && <Link to="/admin" className="hover:underline">Admin</Link>}
-          {user?.role === "admin" && <Link to="/admin/analytics" className="hover:underline">Analytics</Link>}
-          {user && <Link to="/orders" className="hover:underline">Orders</Link>}
-          <Link to="/cart" className="hover:underline">Cart ({count})</Link>
+
+        <nav className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2" aria-label="Main">
+          <select
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            aria-label="Select currency"
+            className="bg-transparent border border-rule px-2 py-1 text-xs uppercase tracking-[0.1em] text-ink focus:border-ink outline-none cursor-pointer"
+          >
+            {currencies.map((c) => (
+              <option key={c.code} value={c.code}>{c.label}</option>
+            ))}
+          </select>
+
+          <NavLink to="/visual" className={link}>Photo search</NavLink>
+          {user?.role === "admin" && <NavLink to="/admin" end className={link}>Admin</NavLink>}
+          {user?.role === "admin" && <NavLink to="/admin/analytics" className={link}>Analytics</NavLink>}
+          {user && <NavLink to="/orders" className={link}>Orders</NavLink>}
+          <NavLink to="/cart" className={link}>Cart{count > 0 ? ` (${count})` : ""}</NavLink>
           {user ? (
-            <button onClick={logout} className="text-red-600 hover:underline">Logout ({user.name})</button>
+            <button onClick={logout} className="text-xs uppercase tracking-[0.12em] py-1 text-muted hover:text-ink whitespace-nowrap">
+              Log out ({user.name})
+            </button>
           ) : (
             <>
-              <Link to="/login" className="hover:underline">Login</Link>
-              <Link to="/register" className="bg-black text-white px-3 py-1 rounded">Sign up</Link>
+              <NavLink to="/login" className={link}>Log in</NavLink>
+              <Link to="/register" className="text-xs uppercase tracking-[0.12em] bg-ink text-paper px-4 py-2 hover:bg-accent transition-colors whitespace-nowrap">
+                Sign up
+              </Link>
             </>
           )}
-        </div>
+        </nav>
       </div>
-    </nav>
+    </header>
   );
 }

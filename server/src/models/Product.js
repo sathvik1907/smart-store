@@ -12,6 +12,8 @@ const productSchema = new mongoose.Schema(
     price: { type: Number, required: true, min: 0 },
     description: String,
     imageUrl: String,
+    avgRating: { type: Number, default: 0 },
+    reviewCount: { type: Number, default: 0 },
   },
   { timestamps: true }
 );

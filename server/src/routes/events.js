@@ -1,6 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import Event from "../models/Event.js";
+import Order from "../models/Order.js";
 import { protect, adminOnly, optionalAuth } from "../middleware/auth.js";
 
 const router = Router();
@@ -50,6 +51,82 @@ router.get("/stats", protect, adminOnly, async (_req, res, next) => {
       ]),
     ]);
     res.json({ byType, topViewed });
+  } catch (e) { next(e); }
+});
+
+router.get("/demand", protect, adminOnly, async (_req, res, next) => {
+  try {
+    const [topOrdered, topViewed, orderSummary] = await Promise.all([
+      Order.aggregate([
+        { $match: { status: { $ne: "cancelled" } } },
+        { $unwind: "$items" },
+        {
+          $group: {
+            _id: "$items.product",
+            title: { $first: "$items.title" },
+            unitsSold: { $sum: "$items.qty" },
+            orders: { $sum: 1 },
+            revenue: { $sum: { $multiply: ["$items.price", "$items.qty"] } },
+          },
+        },
+        { $sort: { unitsSold: -1, revenue: -1 } },
+        { $limit: 10 },
+        { $lookup: { from: "products", localField: "_id", foreignField: "_id", as: "product" } },
+        { $unwind: { path: "$product", preserveNullAndEmptyArrays: true } },
+        {
+          $project: {
+            title: { $ifNull: ["$product.title", "$title"] },
+            category: { $ifNull: ["$product.category", "Unknown"] },
+            unitsSold: 1,
+            orders: 1,
+            revenue: 1,
+            avgRating: { $ifNull: ["$product.avgRating", 0] },
+            reviewCount: { $ifNull: ["$product.reviewCount", 0] },
+          },
+        },
+      ]),
+      Event.aggregate([
+        { $match: { type: "view", sessionId: { $not: /^sim-/ } } },
+        { $group: { _id: "$product", views: { $sum: 1 }, sessions: { $addToSet: "$sessionId" } } },
+        { $project: { views: 1, uniqueSessions: { $size: "$sessions" } } },
+        { $sort: { views: -1 } },
+        { $limit: 10 },
+        { $lookup: { from: "products", localField: "_id", foreignField: "_id", as: "product" } },
+        { $unwind: "$product" },
+        {
+          $project: {
+            title: "$product.title",
+            category: "$product.category",
+            price: "$product.price",
+            views: 1,
+            uniqueSessions: 1,
+            avgRating: { $ifNull: ["$product.avgRating", 0] },
+            reviewCount: { $ifNull: ["$product.reviewCount", 0] },
+          },
+        },
+      ]),
+      Order.aggregate([
+        { $match: { status: { $ne: "cancelled" } } },
+        {
+          $group: {
+            _id: null,
+            totalOrders: { $sum: 1 },
+            totalRevenue: { $sum: "$total" },
+          },
+        },
+      ]),
+    ]);
+
+    const totalViews = await Event.countDocuments({ type: "view", sessionId: { $not: /^sim-/ } });
+    res.json({
+      summary: {
+        totalViews,
+        totalOrders: orderSummary[0]?.totalOrders || 0,
+        totalRevenue: orderSummary[0]?.totalRevenue || 0,
+      },
+      topOrdered,
+      topViewed,
+    });
   } catch (e) { next(e); }
 });
 

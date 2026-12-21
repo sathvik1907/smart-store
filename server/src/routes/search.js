@@ -22,7 +22,22 @@ router.get("/", async (req, res, next) => {
     const q = String(req.query.q ?? "").slice(0, 200).trim();
     if (!q) return res.status(400).json({ message: "Type something to search" });
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 24, 1), 48);
-    const parsed = parseQuery(q, await getVocab());
+
+    const rawRate = Number(req.query.rate);
+    const queryRate = Number.isFinite(rawRate) && rawRate > 0 && rawRate <= 1000 ? rawRate : 1;
+    const explicitUsd = /\$\s*\d/.test(q);
+    const effectiveRate = explicitUsd ? 1 : queryRate;
+
+    // Normalize non-USD symbols and "Rs"/"INR" prefixes so parseQuery extracts price bounds cleanly
+    const normalizedQ = q
+      .replace(/[\u20B9\u20AC\u00A3\u00A5]/g, "$")
+      .replace(/\b(?:rs\.?|inr)\s*(?=\d)/gi, "$");
+
+    const parsed = parseQuery(normalizedQ, await getVocab());
+    if (effectiveRate !== 1) {
+      if (parsed.minPrice !== null) parsed.minPrice = Number((parsed.minPrice / effectiveRate).toFixed(2));
+      if (parsed.maxPrice !== null) parsed.maxPrice = Number((parsed.maxPrice / effectiveRate).toFixed(2));
+    }
 
     const base = {};
     if (parsed.types.length) base.productType = { $in: parsed.types };
